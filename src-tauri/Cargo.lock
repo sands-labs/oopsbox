@@ -3255,6 +3255,7 @@ dependencies = [
 name = "oopsbox"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "onekeepass-core",
  "rand 0.9.5",
  "serde",

@@ -252,9 +252,33 @@ fn writer_lock(path: &Path) -> Result<File> {
         .truncate(false)
         .open(path.with_extension("kdbx.lock"))
         .map_err(|_| WRITE_FAILED)?;
-    lock.try_lock()
-        .map_err(|_| "다른 창에서 저장 중입니다. 잠시 후 다시 시도해 주세요.")?;
+    try_writer_lock(&lock).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::WouldBlock {
+            "다른 창에서 저장 중입니다. 잠시 후 다시 시도해 주세요."
+        } else {
+            WRITE_FAILED
+        }
+    })?;
     Ok(lock)
+}
+
+#[cfg(not(target_os = "android"))]
+fn try_writer_lock(file: &File) -> std::io::Result<()> {
+    file.try_lock().map_err(Into::into)
+}
+
+// Rust 1.94's File::try_lock returns Unsupported on Android. Keep the
+// same nonblocking, handle-scoped exclusive lock via Bionic's flock.
+#[cfg(target_os = "android")]
+fn try_writer_lock(file: &File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+
+    // SAFETY: the borrowed File keeps the descriptor valid for the call.
+    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>> {
