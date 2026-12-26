@@ -1,0 +1,125 @@
+use super::*;
+
+const PASS: &str = "비밀 금고 round trip 12345";
+
+fn sample() -> Entry {
+    Entry {
+        id: String::new(),
+        title: "개인 이메일".into(),
+        username: "desktop@example.invalid".into(),
+        password: "Sène&<test-only>🗝️".into(),
+        url: "https://example.invalid/?a=1&b=2".into(),
+        notes: "첫째 줄\n둘째 줄".into(),
+        category: "login".into(),
+        favorite: true,
+    }
+}
+
+#[test]
+fn create_edit_delete_reopen_and_backup() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("한글.kdbx");
+    let backup = dir.path().join("copy.kdbx");
+    let mut vault = Vault::default();
+    assert!(vault.create(&path, "short").is_err());
+    assert!(!path.exists());
+    vault.create(&path, PASS)?;
+    assert!(vault.create(&path, PASS).is_err());
+    assert!(vault.list()?.is_empty());
+    let id = vault.upsert(sample())?;
+    vault.backup(&backup)?;
+    assert!(vault.backup(&backup).is_err());
+    assert_eq!(fs::read(&backup).unwrap(), fs::read(&path).unwrap());
+    vault.lock();
+    assert!(!vault.is_open());
+    assert!(vault.detail(&id).is_err());
+    assert!(vault.open(&path, "wrong password").is_err());
+    assert!(!vault.is_open());
+    vault.open(&path, PASS)?;
+    let mut item = vault.detail(&id)?;
+    assert!(item.favorite);
+    assert_eq!(item.title, sample().title);
+    assert_eq!(item.username, sample().username);
+    assert_eq!(item.password, sample().password);
+    assert_eq!(item.notes, sample().notes);
+    assert_eq!(item.url, sample().url);
+    item.category = "note".into();
+    item.favorite = false;
+    item.notes = "수정 후".into();
+    assert_eq!(vault.upsert(item)?, id);
+    vault.lock();
+    vault.open(&path, PASS)?;
+    let current = vault.detail(&id)?;
+    assert!(!current.favorite);
+    assert_eq!(current.category, "note");
+    assert_eq!(current.notes, "수정 후");
+    vault.delete(&id)?;
+    vault.lock();
+    vault.open(&path, PASS)?;
+    assert!(vault.list()?.is_empty());
+    vault.open(&backup, PASS)?;
+    assert_eq!(vault.detail(&id)?.category, "login");
+    Ok(())
+}
+
+#[test]
+fn categories_keep_distinct_ids_and_allow_notes_without_passwords() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("categories.kdbx");
+    let mut vault = Vault::default();
+    vault.create(&path, PASS)?;
+    let mut items = Vec::new();
+    for category in ["login", "card", "identity", "note"] {
+        let mut item = sample();
+        item.category = category.to_owned();
+        if category == "note" {
+            item.username.clear();
+            item.password.clear();
+            item.url.clear();
+        }
+        items.push((vault.upsert(item.clone())?, item));
+    }
+    let bytes = fs::read(&path).unwrap();
+    let mut invalid = sample();
+    invalid.category = "unknown".into();
+    assert!(vault.upsert(invalid).is_err());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    vault.lock();
+    vault.open(&path, PASS)?;
+    assert_eq!(vault.list()?.len(), items.len());
+    for (id, item) in items {
+        let saved = vault.detail(&id)?;
+        assert_eq!(saved.category, item.category);
+        assert_eq!(saved.password, item.password);
+        assert_eq!(saved.notes, item.notes);
+    }
+    Ok(())
+}
+
+#[test]
+fn changed_files_and_concurrent_writes_are_rejected() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shared.kdbx");
+    let mut first = Vault::default();
+    let mut second = Vault::default();
+    first.create(&path, PASS)?;
+    second.open(&path, PASS)?;
+    let lock = writer_lock(&path)?;
+    assert!(first.upsert(sample()).is_err());
+    drop(lock);
+    assert!(first.list()?.is_empty());
+    first.upsert(sample())?;
+    let mut bytes = fs::read(&path).unwrap();
+    assert_eq!(second.upsert(sample()).unwrap_err(), CHANGED);
+    assert!(second.backup(&dir.path().join("stale.kdbx")).is_err());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    first.lock();
+    second.lock();
+    let index = bytes.len() - 48;
+    bytes[index] ^= 1;
+    fs::write(&path, &bytes).unwrap();
+    assert!(first.open(&path, PASS).is_err());
+    assert!(!first.is_open());
+    assert_eq!(fs::read(path).unwrap(), bytes);
+    Ok(())
+}
