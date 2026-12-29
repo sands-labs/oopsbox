@@ -1,9 +1,9 @@
 [package]
 name = "oopsbox"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
-description = "OopsBox local KDBX vault"
+description = "깜빡함 · 잊기 쉬운 민감한 정보를 암호화해 보관하는 함"
 license = "GPL-3.0"
 authors = ["sands-labs"]
 

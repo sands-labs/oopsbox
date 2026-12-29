@@ -13,9 +13,16 @@ export type Entry = {
   notes: string
 }
 export type Mode = 'open' | 'create' | 'import'
+export type BoxFolder = {
+  folder?: string | null
+  isDefault: boolean
+  names: string[]
+  error: string | null
+}
 
 export const api = {
-  vaults: () => invoke<string[]>('vaults'),
+  folder: (action: 'load' | 'choose' | 'reset' | 'relocate') =>
+    invoke<BoxFolder | null>('box_folder', { action }),
   pick: () => invoke<boolean>('pick_import'),
   unlock: (mode: Mode, name: string, password: string) =>
     invoke<void>('unlock', { mode, name, password }),

@@ -1,10 +1,12 @@
 use crate::{
+    folders::{Folders, Listing, UNAVAILABLE},
     storage,
     vault::{Entry, Vault},
 };
 use rand::Rng;
 use sha2::{Digest, Sha256};
 use std::{
+    path::PathBuf,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -20,6 +22,7 @@ const TIMEOUT: Duration = Duration::from_secs(300);
 #[derive(Default)]
 pub struct Session {
     vault: Vault,
+    directory: Option<PathBuf>,
     pending: Option<FilePath>,
     active: Option<Instant>,
     clipboard: Option<([u8; 32], Instant)>,
@@ -93,6 +96,73 @@ async fn run<T: Send + 'static>(
     .map_err(|_| BUSY.to_string())?
 }
 
+#[derive(serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderAction {
+    Load,
+    Choose,
+    Reset,
+    Relocate,
+}
+
+#[tauri::command]
+pub async fn box_folder(app: AppHandle, action: FolderAction) -> Result<Option<Listing>> {
+    use FolderAction::*;
+    if cfg!(mobile) && action != Load {
+        return Err("이 기기에서는 앱 전용 폴더를 사용합니다.".into());
+    }
+    let folders = Folders::new(&app)?;
+    // The picker must not hold the session lock or suspend the inactivity timer.
+    let selected = match action {
+        Load => None,
+        Reset => Some(folders.default_dir()),
+        #[cfg(desktop)]
+        Choose | Relocate => {
+            use tauri_plugin_dialog::DialogExt;
+            let picker = app.clone();
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                picker
+                    .dialog()
+                    .file()
+                    .set_title("깜빡함을 저장할 폴더 선택")
+                    .blocking_pick_folder()
+            })
+            .await
+            .map_err(|_| BUSY)?;
+            let Some(path) = picked else { return Ok(None) };
+            Some(path.into_path().map_err(|_| UNAVAILABLE)?)
+        }
+        #[cfg(mobile)]
+        Choose | Relocate => return Err(UNAVAILABLE.into()),
+    };
+    run(app, move |_, state| {
+        if action == Relocate && !state.vault.is_open() {
+            return Err("깜빡함이 잠겼어요. 다시 열어 주세요.".into());
+        }
+        if action != Relocate && state.vault.is_open() {
+            return Err("먼저 깜빡함을 잠가 주세요.".into());
+        }
+        let listing = if let Some(dir) = selected {
+            let listing = folders.inspect(dir.clone());
+            if let Some(error) = listing.error {
+                return Err(error);
+            }
+            if action == Relocate {
+                state.vault.relocate(&dir, || folders.remember(&dir))?;
+                folders.inspect(dir)
+            } else {
+                folders.remember(&dir)?;
+                listing
+            }
+        } else {
+            folders.current()
+        };
+        state.directory = listing.folder.clone().filter(|_| listing.error.is_none());
+        Ok(Some(listing))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn pick_import(app: AppHandle) -> Result<bool> {
     let picker = app.clone();
@@ -111,10 +181,11 @@ pub async fn unlock(app: AppHandle, mode: String, name: String, password: String
     let secret = Zeroizing::new(password);
     run(app, move |app, state| {
         if state.vault.is_open() {
-            return Err("이미 열려 있는 금고를 잠가 주세요.".into());
+            return Err("이미 열려 있는 깜빡함을 잠가 주세요.".into());
         }
         storage::unlock(
             app,
+            state.directory.as_deref().ok_or(UNAVAILABLE)?,
             &mut state.vault,
             &mode,
             &name,

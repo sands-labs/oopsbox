@@ -1,4 +1,5 @@
 mod commands;
+mod folders;
 mod storage;
 mod vault;
 
@@ -13,7 +14,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
-            storage::vaults,
+            commands::box_folder,
             commands::pick_import,
             commands::unlock,
             commands::lock,

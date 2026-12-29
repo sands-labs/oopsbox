@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OopsBox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "io.sandslabs.oopsbox",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "깜빡함 · OopsBox",
+        "title": "깜빡함",
         "width": 1136,
         "height": 740,
         "minWidth": 840,
@@ -31,7 +31,7 @@
       "nsis"
     ],
     "publisher": "sands-labs",
-    "shortDescription": "Local KDBX vault · 깜빡함",
+    "shortDescription": "깜빡함 · 잊기 쉬운 민감한 정보를 암호화해 보관하는 함",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

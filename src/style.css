@@ -234,14 +234,6 @@ p[role='alert'] {
   font-weight: 790;
   letter-spacing: -0.05em;
 }
-.brand small {
-  font:
-    600 14px 'Segoe UI',
-    sans-serif;
-  color: #55756e;
-  letter-spacing: -0.03em;
-  margin: 4px 0 0 -4px;
-}
 .gate {
   display: grid;
   min-height: 100vh;
@@ -301,13 +293,15 @@ p[role='alert'] {
   font-weight: 540;
 }
 .gate-body {
-  padding: 42px;
+  min-width: 0;
+  padding: 25px 42px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .gate-form {
-  width: min(385px, 100%);
+  width: min(400px, 100%);
+  min-width: 0;
 }
 .gate-form .back {
   margin-bottom: 12px;
@@ -316,6 +310,43 @@ p[role='alert'] {
   color: var(--muted);
   margin: 9px 0 11px;
   letter-spacing: -0.024em;
+  word-break: keep-all;
+}
+.location {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.location .link {
+  height: 32px;
+  margin-left: 14px;
+}
+.folder-path {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #45665d;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 450;
+  background: #f1f6f3;
+  overflow-wrap: anywhere;
+  max-height: 96px;
+  overflow-y: auto;
+}
+.folder-path svg {
+  flex: none;
+  color: var(--green);
+}
+.move.confirm {
+  width: min(430px, 100%);
+}
+.move p {
+  word-break: keep-all;
+}
+.move strong {
+  font-size: 13px;
 }
 .cta {
   height: 49px;
@@ -361,9 +392,6 @@ aside {
   justify-content: space-between;
   margin: 0 6px;
 }
-.aside-brand .brand small {
-  font-size: 12px;
-}
 .vault-name {
   margin: 28px 4px 19px;
   padding: 11px 12px;
@@ -379,6 +407,12 @@ aside {
 }
 .vault-name svg {
   color: #327367;
+}
+.current-folder {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 430;
+  color: #536c66;
 }
 .vault-name span,
 .row span,
@@ -776,6 +810,40 @@ footer button {
 }
 .toast.error {
   background: #9b3036;
+}
+@media (min-width: 761px) and (max-height: 690px) {
+  .gate-body {
+    padding: 14px 30px;
+  }
+  .gate-form label {
+    margin: 10px 0 5px;
+  }
+  .gate-form input,
+  .gate-form select {
+    height: 41px;
+  }
+  .gate-form .back,
+  .intro-copy {
+    margin-bottom: 3px;
+  }
+  .location,
+  .other {
+    margin-top: 6px;
+  }
+  .cta {
+    margin-top: 14px;
+    height: 44px;
+  }
+  .vault-name {
+    margin: 15px 4px 8px;
+  }
+  .nav-foot {
+    padding-top: 8px;
+  }
+  nav button,
+  .nav-foot button {
+    height: 38px;
+  }
 }
 @media (max-width: 760px) {
   .mobile {

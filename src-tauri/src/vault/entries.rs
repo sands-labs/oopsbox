@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-const INVALID: &str = "항목을 읽을 수 없습니다. 금고를 다시 열어 주세요.";
+const INVALID: &str = "항목을 읽을 수 없습니다. 깜빡함을 다시 열어 주세요.";
 const FAVORITE: &str = "Favorites";
 const CATEGORIES: [(&str, &str); 3] = [
     ("card", "OopsBox:card"),
@@ -74,7 +74,7 @@ impl Form {
                 field.metadata.insert("protected".into(), Value::Bool(true));
             }
         } else if !value.is_empty() {
-            return Err("이 금고의 사용자 지정 양식에는 해당 필드가 없습니다.".into());
+            return Err("이 항목의 사용자 지정 양식에는 해당 필드가 없습니다.".into());
         }
         Ok(())
     }

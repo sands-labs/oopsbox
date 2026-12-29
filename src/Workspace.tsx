@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileKey,
   FolderLock,
+  FolderInput,
   IdCard,
   KeyRound,
   LayoutGrid,
@@ -36,9 +37,27 @@ const kinds = {
     password: '비밀번호',
     url: '웹사이트',
   },
-  card: { name: '카드', icon: CreditCard, user: '카드 번호', password: '보안 코드', url: '유효 기간' },
-  identity: { name: '개인정보', icon: IdCard, user: '이름', password: '식별 번호', url: '발급 기관' },
-  note: { name: '보안 메모', icon: StickyNote, user: '아이디', password: '비밀번호', url: '웹사이트' },
+  card: {
+    name: '카드',
+    icon: CreditCard,
+    user: '카드 번호',
+    password: '보안 코드',
+    url: '유효 기간',
+  },
+  identity: {
+    name: '개인정보',
+    icon: IdCard,
+    user: '이름',
+    password: '식별 번호',
+    url: '발급 기관',
+  },
+  note: {
+    name: '보안 메모',
+    icon: StickyNote,
+    user: '아이디',
+    password: '비밀번호',
+    url: '웹사이트',
+  },
 }
 const categories = Object.keys(kinds) as Category[]
 const groups = {
@@ -271,7 +290,9 @@ function Editor({
               {e.category === 'login' && (
                 <button type="button" className="link generate" onClick={generate}>
                   <RefreshCw />
-                  {generated && e.password === generated ? '24자리 생성됨 · 다시 생성' : '자동 생성'}
+                  {generated && e.password === generated
+                    ? '24자리 생성됨 · 다시 생성'
+                    : '자동 생성'}
                 </button>
               )}
             </div>
@@ -282,7 +303,11 @@ function Editor({
               set={(password) => update({ ...e, password })}
             />
             <label htmlFor="url">{kind.url}</label>
-            <input id="url" value={e.url} onChange={(ev) => update({ ...e, url: ev.target.value })} />
+            <input
+              id="url"
+              value={e.url}
+              onChange={(ev) => update({ ...e, url: ev.target.value })}
+            />
           </>
         )}
         <label htmlFor="notes">메모</label>
@@ -307,7 +332,17 @@ function Editor({
   )
 }
 
-function Workspace({ name, locked }: { name: string; locked: () => void }) {
+function Workspace({
+  name,
+  folder,
+  moved,
+  locked,
+}: {
+  name: string
+  folder?: string
+  moved: (folder: string) => void
+  locked: () => void
+}) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
@@ -315,6 +350,7 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
   const [item, setItem] = useState<Entry>()
   const [draft, setDraft] = useState<Entry>()
   const [deleting, confirmDelete] = useState(false)
+  const [moving, confirmMove] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pane, setPane] = useState<'list' | 'detail' | 'nav'>('list')
   const [notice, notify] = useState('')
@@ -416,16 +452,17 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
         if (event.key.toLowerCase() === 'l') {
           event.preventDefault()
           void lock()
-        } else if (!draft && !deleting && event.key.toLowerCase() === 'f') {
+        } else if (!draft && !deleting && !moving && event.key.toLowerCase() === 'f') {
           event.preventDefault()
           search.current?.focus()
-        } else if (!draft && !deleting && event.key.toLowerCase() === 'n') {
+        } else if (!draft && !deleting && !moving && event.key.toLowerCase() === 'n') {
           event.preventDefault()
           create()
         }
       }
       if (event.key === 'Escape' && !busy) {
-        if (deleting) confirmDelete(false)
+        if (moving) confirmMove(false)
+        else if (deleting) confirmDelete(false)
         else if (draft) closeEditor()
         else if (pane !== 'list') setPane('list')
         else setQuery('')
@@ -450,7 +487,7 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
       } else if (filter === 'starred' && !entry.favorite) setPane('list')
       select(saved)
       setDraft(undefined)
-      if (draft) notify('금고에 저장했어요.')
+      if (draft) notify('깜빡함에 저장했어요.')
     } catch (e) {
       fail(failure(e))
     } finally {
@@ -470,6 +507,23 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
       fail(failure(e))
     } finally {
       confirmDelete(false)
+      setBusy(false)
+    }
+  }
+  async function relocate() {
+    if (busy) return
+    setBusy(true)
+    fail('')
+    try {
+      const result = await api.folder('relocate')
+      if (result?.folder) {
+        moved(result.folder)
+        notify('이제 새 폴더에 저장해요. 원본은 그대로 남겨 뒀어요.')
+      }
+    } catch (e) {
+      fail(failure(e))
+    } finally {
+      confirmMove(false)
       setBusy(false)
     }
   }
@@ -500,7 +554,7 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
     entries.filter((e) => f === 'all' || e.category === f || (f === 'starred' && e.favorite)).length
   return (
     <main className={'workspace show-' + pane}>
-      <div className="panes" inert={Boolean(draft || deleting)}>
+      <div className="panes" inert={Boolean(draft || deleting || moving)}>
         <aside>
           <div className="aside-brand">
             <Brand />
@@ -508,9 +562,16 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
               <X />
             </button>
           </div>
-          <div className="vault-name">
+          <div className="vault-name" title={folder ? name + '\n' + folder : name}>
             <FolderLock />
-            <span>{name}</span>
+            <div className="grow">
+              <span>{name}</span>
+              {folder && (
+                <span className="current-folder" dir="ltr">
+                  {folder}
+                </span>
+              )}
+            </div>
           </div>
           <nav>
             {filters.map((f) => {
@@ -534,9 +595,15 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
             })}
           </nav>
           <div className="nav-foot">
+            {folder && (
+              <button onClick={() => confirmMove(true)} disabled={busy}>
+                <FolderInput />
+                저장 위치 이전
+              </button>
+            )}
             <button onClick={backup}>
               <Download />
-              금고 내보내기
+              깜빡함 내보내기
             </button>
             <button className="lock" onClick={lock}>
               <LockKeyhole />
@@ -550,7 +617,7 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
               <Menu />
             </button>
             <h2>{groups[filter].name}</h2>
-            <button className="mobile icon" title="금고 잠그기" onClick={lock}>
+            <button className="mobile icon" title="깜빡함 잠그기" onClick={lock}>
               <LockKeyhole />
             </button>
             <button className="primary add" onClick={create}>
@@ -564,7 +631,7 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
               ref={search}
               value={query}
               placeholder="제목, 아이디, 웹사이트 검색"
-              aria-label="금고 검색"
+              aria-label="깜빡함 안에서 검색"
               spellCheck={false}
               autoComplete="off"
               onChange={(e) => {
@@ -671,11 +738,39 @@ function Workspace({ name, locked }: { name: string; locked: () => void }) {
           <Editor item={draft} save={save} close={closeEditor} saving={busy} error={error} />
         </div>
       )}
+      {moving && (
+        <div className="shade" role="dialog" aria-modal="true" aria-labelledby="move-title">
+          <div className="confirm move">
+            <h2 id="move-title">저장 위치 이전</h2>
+            <p>
+              ‘{name}’의 암호화된 사본을 새 폴더에 만들고, 앞으로는 그곳에만 저장해요. 원본은 그대로
+              남고 두 파일은 동기화되지 않아요.
+            </p>
+            <strong>현재 저장 위치</strong>
+            <p className="folder-path" dir="ltr">
+              {folder}
+            </p>
+            <footer>
+              <button
+                className="secondary"
+                autoFocus
+                disabled={busy}
+                onClick={() => confirmMove(false)}
+              >
+                취소
+              </button>
+              <button className="primary" onClick={relocate} disabled={busy}>
+                {busy ? '처리 중…' : '새 폴더 선택'}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
       {deleting && (
         <div className="shade" role="alertdialog" aria-modal="true">
           <div className="confirm">
             <h2>항목을 삭제할까요?</h2>
-            <p>금고의 휴지통으로 이동합니다. 복원은 KeePassXC에서 할 수 있어요.</p>
+            <p>깜빡함 안의 휴지통으로 이동합니다. 복원은 KeePassXC에서 할 수 있어요.</p>
             <footer>
               <button className="secondary" autoFocus onClick={() => confirmDelete(false)}>
                 취소

@@ -7,7 +7,6 @@ export function Brand() {
     <div className="brand">
       <img src={logo} alt="" />
       <span>깜빡함</span>
-      <small>OopsBox</small>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-const PASS: &str = "비밀 금고 round trip 12345";
+const PASS: &str = "깜빡함 round trip 12345";
 
 fn sample() -> Entry {
     Entry {
@@ -63,6 +63,104 @@ fn create_edit_delete_reopen_and_backup() -> Result<()> {
 }
 
 #[test]
+fn reopen_and_edit_after_moving_portable_folder() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("OopsBox Portable");
+    let moved = dir.path().join("이동한 폴더");
+    let relative = Path::new("Data/vaults/개인 깜빡함.kdbx");
+    let mut vault = Vault::default();
+    vault.create(&original.join(relative), PASS)?;
+    let id = vault.upsert(sample())?;
+    vault.lock();
+
+    fs::rename(&original, &moved).unwrap();
+    let path = moved.join(relative);
+    vault.open(&path, PASS)?;
+    let mut item = vault.detail(&id)?;
+    assert_eq!(item.password, sample().password);
+    item.title = "이동 후 저장".into();
+    vault.upsert(item)?;
+    vault.lock();
+    vault.open(&path, PASS)?;
+    assert_eq!(vault.detail(&id)?.title, "이동 후 저장");
+    assert!(!original.exists());
+    Ok(())
+}
+
+#[test]
+fn relocate_preserves_original_and_edits_only_the_new_copy() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("개인 기록.kdbx");
+    let folder = dir.path().join("새 저장 위치");
+    let target = folder.join("개인 기록.kdbx");
+    let mut vault = Vault::default();
+    vault.create(&source, PASS)?;
+    let id = vault.upsert(sample())?;
+    let original = fs::read(&source).unwrap();
+    let mut remembered = false;
+    vault.relocate(&folder, || {
+        assert_eq!(fs::read(&target).unwrap(), original);
+        remembered = true;
+        Ok(())
+    })?;
+    assert!(remembered);
+    let mut item = vault.detail(&id)?;
+    item.title = "새 폴더에서 수정".into();
+    vault.upsert(item)?;
+    vault.lock();
+    assert_eq!(fs::read(&source).unwrap(), original);
+    vault.open(&target, PASS)?;
+    assert_eq!(vault.detail(&id)?.title, "새 폴더에서 수정");
+    Ok(())
+}
+
+#[test]
+fn relocate_rejects_conflicts_before_saving_the_location() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("personal.kdbx");
+    let folder = dir.path().join("other");
+    let target = folder.join("personal.kdbx");
+    let mut vault = Vault::default();
+    let unexpected = || -> Result<()> { panic!("must not change location") };
+    assert_eq!(vault.relocate(&folder, unexpected).unwrap_err(), LOCKED);
+    vault.create(&source, PASS)?;
+    let original = fs::read(&source).unwrap();
+    fs::create_dir(&folder).unwrap();
+    for path in [&source, &target] {
+        let _lock = writer_lock(path)?;
+        assert!(vault.relocate(&folder, unexpected).is_err());
+        assert!(!target.exists());
+    }
+    fs::write(&target, b"existing file").unwrap();
+    assert_eq!(vault.relocate(&folder, unexpected).unwrap_err(), EXISTS);
+    assert_eq!(fs::read(&target).unwrap(), b"existing file");
+    assert_eq!(fs::read(&source).unwrap(), original);
+    Ok(())
+}
+
+#[test]
+fn failed_location_setting_keeps_copy_and_continues_writing_to_source() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("personal.kdbx");
+    let folder = dir.path().join("other");
+    let target = folder.join("personal.kdbx");
+    let mut vault = Vault::default();
+    vault.create(&source, PASS)?;
+    let original = fs::read(&source).unwrap();
+    let error = vault
+        .relocate(&folder, || Err("settings".into()))
+        .unwrap_err();
+    assert!(error.contains("암호화된 사본"));
+    assert_eq!(fs::read(&source).unwrap(), original);
+    let id = vault.upsert(sample())?;
+    vault.lock();
+    assert_eq!(fs::read(&target).unwrap(), original);
+    vault.open(&source, PASS)?;
+    assert_eq!(vault.detail(&id)?.title, sample().title);
+    Ok(())
+}
+
+#[test]
 fn categories_keep_distinct_ids_and_allow_notes_without_passwords() -> Result<()> {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("categories.kdbx");
@@ -112,6 +210,12 @@ fn changed_files_and_concurrent_writes_are_rejected() -> Result<()> {
     let mut bytes = fs::read(&path).unwrap();
     assert_eq!(second.upsert(sample()).unwrap_err(), CHANGED);
     assert!(second.backup(&dir.path().join("stale.kdbx")).is_err());
+    let folder = dir.path().join("relocated");
+    assert_eq!(
+        second.relocate(&folder, || unreachable!()).unwrap_err(),
+        CHANGED
+    );
+    assert!(!folder.join("shared.kdbx").exists());
     assert_eq!(fs::read(&path).unwrap(), bytes);
     first.lock();
     second.lock();

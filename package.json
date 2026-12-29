@@ -1,6 +1,6 @@
 {
   "name": "oopsbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0",
@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:windows": "pnpm portable && tauri build --bundles nsis --ci -- --locked",
+    "portable": "python scripts/windows-portable.py",
     "tauri": "tauri"
   },
   "dependencies": {

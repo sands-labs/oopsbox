@@ -23,12 +23,11 @@ use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, String>;
 
-const LOCKED: &str = "금고를 먼저 열어 주세요.";
-const CHANGED: &str = "다른 곳에서 금고가 변경됐습니다. 금고를 잠근 후 다시 열어 주세요.";
-const WRITE_FAILED: &str = "금고를 저장하지 못했습니다. 폴더 권한과 남은 용량을 확인해 주세요.";
-const EXISTS: &str =
-    "같은 이름의 금고가 이미 있습니다. 기존 파일을 열거나 다른 이름을 선택해 주세요.";
-const TOO_LARGE: &str = "금고 파일 크기는 64 MiB 이하여야 합니다.";
+const LOCKED: &str = "깜빡함을 먼저 열어 주세요.";
+const CHANGED: &str = "다른 곳에서 파일이 변경됐습니다. 깜빡함을 잠근 후 다시 열어 주세요.";
+const WRITE_FAILED: &str = "파일을 저장하지 못했습니다. 폴더 권한과 남은 용량을 확인해 주세요.";
+const EXISTS: &str = "같은 이름의 파일이 이미 있습니다. 다른 이름이나 폴더를 선택해 주세요.";
+const TOO_LARGE: &str = "KDBX 파일 크기는 64 MiB 이하여야 합니다.";
 const MAX_FILE_SIZE: usize = 64 * 1024 * 1024;
 
 // The core requires an application-provided key store. Each unlock gets a
@@ -139,7 +138,7 @@ impl Vault {
         // NewDatabase's configuration fields are private. Use its public
         // serde interface, leaving random salt generation to OneKeePass.
         let config: db::NewDatabase = serde_json::from_value(json!({
-            "database_name": "OopsBox",
+            "database_name": path.file_stem().and_then(|s| s.to_str()).unwrap_or("깜빡함"),
             "database_description": "깜빡함",
             "database_file_name": session.key,
             "file_name": "personal.kdbx",
@@ -151,7 +150,7 @@ impl Vault {
             "password": password,
             "key_file_name": null
         }))
-        .map_err(|_| "새 금고 설정을 읽지 못했습니다.")?;
+        .map_err(|_| "새 깜빡함 파일의 설정을 읽지 못했습니다.")?;
         let mut writer = Cursor::new(Vec::new());
         db::create_and_write_to_writer(&mut writer, config).map_err(|_| WRITE_FAILED)?;
         let bytes = writer.into_inner();
@@ -173,10 +172,10 @@ impl Vault {
         )
         .map_err(|error| match error {
             db::Error::InvalidKeePassFile | db::Error::OldUnsupportedKeePass1 |
-            db::Error::OldUnsupportedKdbxFormat => "KDBX 4 형식의 금고를 선택해 주세요.",
+            db::Error::OldUnsupportedKdbxFormat => "KDBX 4 형식의 파일을 선택해 주세요.",
             db::Error::UnsupportedKdfAlgorithm(_) | db::Error::SupportedOnlyArgon2dKdfAlgorithm =>
-                "Argon2d 또는 Argon2id를 사용하는 금고만 지원합니다.",
-            _ => "비밀번호가 맞지 않거나 지원하지 않는 금고입니다. 키 파일이 필요한 금고는 열 수 없습니다.",
+                "Argon2d 또는 Argon2id를 사용하는 파일만 지원합니다.",
+            _ => "비밀번호가 맞지 않거나 지원하지 않는 파일입니다. 별도의 키 파일이 필요하면 깜빡함에서 열 수 없습니다.",
         })?;
         session.fingerprint = Sha256::digest(&bytes).into();
         self.session = Some(session);
@@ -234,6 +233,30 @@ impl Vault {
         let bytes = self.session()?.current_bytes()?;
         save_new(destination, &bytes)
     }
+
+    pub fn relocate(
+        &mut self,
+        directory: &Path,
+        remember: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let session = self.session.as_mut().ok_or(LOCKED)?;
+        let destination = directory.join(session.path.file_name().ok_or(WRITE_FAILED)?);
+        let _source_lock = writer_lock(&session.path)?;
+        let bytes = session.current_bytes()?;
+        fs::create_dir_all(directory).map_err(|_| WRITE_FAILED)?;
+        if destination.try_exists().map_err(|_| WRITE_FAILED)? {
+            return Err(EXISTS.into());
+        }
+        let _destination_lock = writer_lock(&destination)?;
+        save_new(&destination, &bytes)?;
+        // Keep the original active until the location is saved. The copy is
+        // byte-for-byte identical, so the session fingerprint remains valid.
+        remember().map_err(|_| {
+            "새 저장 위치를 기록하지 못했습니다. 새 폴더에 암호화된 사본이 남아 있으며 기존 파일을 계속 사용합니다."
+        })?;
+        session.path = destination;
+        Ok(())
+    }
 }
 
 fn parent(path: &Path) -> &Path {
@@ -285,7 +308,7 @@ fn read_file(path: &Path) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)
         .and_then(|file| file.take(MAX_FILE_SIZE as u64 + 1).read_to_end(&mut bytes))
-        .map_err(|_| "금고 파일을 읽지 못했습니다. 저장 위치와 접근 권한을 확인해 주세요.")?;
+        .map_err(|_| "깜빡함 파일을 읽지 못했습니다. 저장 위치와 접근 권한을 확인해 주세요.")?;
     if bytes.len() > MAX_FILE_SIZE {
         return Err(TOO_LARGE.into());
     }
