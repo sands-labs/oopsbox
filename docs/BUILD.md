@@ -36,7 +36,7 @@ pnpm portable
 
 ## Android ARM64
 
-공개된 Android APK의 소스는 `v0.1.0` 태그에서 찾을 수 있습니다. `v0.2.0` 릴리스의 실행 파일은 Windows용입니다.
+Windows와 Android v0.2.0은 같은 `v0.2.0` 태그를 사용합니다. Android 앱의 패키지 이름은 `io.sandslabs.oopsbox`, 버전 코드는 `2000`입니다.
 
 같은 Windows 개발 환경에서 JDK 21의 `JAVA_HOME`과 Android SDK의 `ANDROID_HOME`을 설정합니다. Android SDK Platform 37, Build Tools 37.0.0 및 36.0.0, NDK 28.2.13676358과 SDK CMake 3.22.1을 설치합니다. SDK와 작업 폴더 경로에는 공백을 피하세요. 필요한 경우 환경 변수 `OOPSBOX_ANDROID_WORK_DIR`로 별도 빌드 폴더를 지정합니다.
 

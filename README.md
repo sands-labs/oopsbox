@@ -10,13 +10,15 @@
 | --- | --- |
 | Windows x64 설치형 · v0.2.0 | [설치 파일 받기](https://github.com/sands-labs/oopsbox/releases/download/v0.2.0/OopsBox-0.2.0-windows-x64-setup.exe) · 설치 폴더를 선택한 뒤 시작 메뉴에서 **OopsBox KDBX**를 실행하세요. |
 | Windows x64 포터블 · v0.2.0 | [포터블 ZIP 받기](https://github.com/sands-labs/oopsbox/releases/download/v0.2.0/OopsBox-0.2.0-windows-x64-portable.zip) · 압축을 모두 풀고 **OopsBox Portable.exe**를 실행하세요. |
-| Android ARM64 · v0.1.0 | [서명된 APK 받기](https://github.com/sands-labs/oopsbox/releases/download/v0.1.0/OopsBox-0.1.0-android-arm64.apk) · Android 7.0 이상, 최신 Android System WebView를 권장합니다. |
+| Android ARM64 · v0.2.0 | [서명된 APK 받기](https://github.com/sands-labs/oopsbox/releases/download/v0.2.0/OopsBox-0.2.0-android-arm64.apk) · Android 7.0 이상, 최신 Android System WebView를 권장합니다. |
 
-Windows 두 버전 모두 Microsoft Edge WebView2 런타임이 필요합니다. 설치형은 WebView2가 없으면 설치 중 다운로드할 수 있습니다. Windows 실행 파일에는 코드 서명이 없어 경고가 나타날 수 있습니다. SHA-256은 [Windows 체크섬](https://github.com/sands-labs/oopsbox/releases/download/v0.2.0/SHA256SUMS.txt)과 [Android 체크섬](https://github.com/sands-labs/oopsbox/releases/download/v0.1.0/SHA256SUMS.txt)으로 확인하세요. iOS는 아직 배포하지 않습니다.
+Windows 두 버전 모두 Microsoft Edge WebView2 런타임이 필요합니다. 설치형은 WebView2가 없으면 설치 중 다운로드할 수 있습니다. Windows 실행 파일에는 코드 서명이 없어 경고가 나타날 수 있습니다. Windows와 Android 파일의 SHA-256은 [체크섬 목록](https://github.com/sands-labs/oopsbox/releases/download/v0.2.0/SHA256SUMS.txt)에서 확인하세요. iOS는 아직 배포하지 않습니다.
+
+Android v0.1.0 사용자는 기존 앱을 지우지 말고 v0.2.0 APK를 열어 **업데이트**를 선택하세요. 앱을 삭제하면 앱 전용 저장소의 파일도 사라집니다. 업데이트 전에는 중요한 파일을 별도로 내보내 두세요.
 
 ## 시작하기
 
-아래 화면은 Windows v0.2.0 기준입니다. Android v0.1.0은 일부 화면 문구가 다르며 앱 전용 저장소를 사용합니다.
+아래 화면은 Windows v0.2.0 기준입니다. Android에서는 앱 전용 저장소를 사용하므로 저장 위치 선택과 이전 메뉴가 표시되지 않습니다.
 
 ![깜빡함 이름과 저장 위치를 정하는 화면](docs/start.png)
 
