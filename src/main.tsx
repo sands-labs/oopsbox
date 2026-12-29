@@ -124,7 +124,7 @@ function Gate({
         </div>
         <div className="intro-caption">
           <ShieldCheck size={18} />
-          민감한 정보는 암호화해 보관해요
+          민감한 정보를 암호화해 안전하게 보관해요
         </div>
       </section>
       <section className="gate-body">
