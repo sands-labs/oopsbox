@@ -16,13 +16,32 @@ fn sample() -> Entry {
 }
 
 #[test]
+fn master_password_requires_four_code_points_and_rejects_blank_input() -> Result<()> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("invalid.kdbx");
+    let mut vault = Vault::default();
+    for password in ["", "123", "가나🔒", "    "] {
+        assert!(vault.create(&path, password).is_err());
+        assert!(!path.exists());
+        assert!(!vault.is_open());
+    }
+    for (name, password) in [("pin.kdbx", "0427"), ("korean.kdbx", "가나다라")] {
+        let path = dir.path().join(name);
+        vault.create(&path, password)?;
+        vault.lock();
+        vault.open(&path, password)?;
+        assert!(vault.is_open());
+        vault.lock();
+    }
+    Ok(())
+}
+
+#[test]
 fn create_edit_delete_reopen_and_backup() -> Result<()> {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("한글.kdbx");
     let backup = dir.path().join("copy.kdbx");
     let mut vault = Vault::default();
-    assert!(vault.create(&path, "short").is_err());
-    assert!(!path.exists());
     vault.create(&path, PASS)?;
     assert!(vault.create(&path, PASS).is_err());
     assert!(vault.list()?.is_empty());

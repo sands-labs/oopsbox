@@ -126,8 +126,11 @@ impl Vault {
     }
 
     pub fn create(&mut self, path: &Path, password: &str) -> Result<()> {
-        if password.trim().is_empty() || password.chars().count() < 12 {
-            return Err("마스터 비밀번호를 12자 이상 입력해 주세요.".into());
+        if password.chars().count() < 4 {
+            return Err("마스터 비밀번호를 4자 이상 입력해 주세요.".into());
+        }
+        if password.trim().is_empty() {
+            return Err("마스터 비밀번호는 공백만으로 설정할 수 없어요.".into());
         }
         fs::create_dir_all(parent(path)).map_err(|_| WRITE_FAILED)?;
         let _lock = writer_lock(path)?;

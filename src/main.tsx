@@ -98,8 +98,10 @@ function Gate({
     if (!title) return fail('깜빡함 이름을 입력해 주세요.')
     if (mode !== 'open' && items.includes(title))
       return fail('같은 이름의 깜빡함이 있어요. 다른 이름을 입력해 주세요.')
-    if (create && ([...password].length < 12 || !password.trim()))
-      return fail('마스터 비밀번호를 12자 이상 입력해 주세요.')
+    if (create && [...password].length < 4)
+      return fail('마스터 비밀번호를 4자 이상 입력해 주세요.')
+    if (create && !password.trim())
+      return fail('마스터 비밀번호는 공백만으로 설정할 수 없어요.')
     if (!password) return fail('마스터 비밀번호를 입력해 주세요.')
     if (create && password !== confirmation) return fail('두 비밀번호가 일치하지 않아요.')
     fail('')
@@ -229,16 +231,21 @@ function Gate({
           {unavailable && !busy && <p role="alert">{error || location?.error}</p>}
           {!unavailable && (
             <fieldset disabled={busy} key={'password-' + mode}>
-              <label htmlFor="master">마스터 비밀번호</label>
+              <label htmlFor="master" className="pair">
+                마스터 비밀번호
+                {create && <span id="master-min">최소 4자</span>}
+              </label>
               <Password
                 value={password}
                 set={setPassword}
                 label="마스터 비밀번호"
                 id="master"
-                placeholder={create ? '12자 이상 입력' : '비밀번호 입력'}
+                describedBy={create ? 'master-min master-hint' : undefined}
+                placeholder="비밀번호 입력"
               />
               {create && (
                 <>
+                  <p id="master-hint">8자 이상, 대문자·소문자·특수문자 조합 권장</p>
                   <label htmlFor="confirm">비밀번호 확인</label>
                   <Password
                     id="confirm"
