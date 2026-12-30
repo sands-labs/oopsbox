@@ -16,6 +16,7 @@ export function Password({
   set,
   id,
   label,
+  describedBy,
   placeholder,
   autoFocus = false,
 }: {
@@ -23,6 +24,7 @@ export function Password({
   set: (v: string) => void
   id: string
   label: string
+  describedBy?: string
   placeholder?: string
   autoFocus?: boolean
 }) {
@@ -37,6 +39,7 @@ export function Password({
       <input
         id={id}
         aria-label={label}
+        aria-describedby={describedBy}
         autoFocus={autoFocus}
         type={visible ? 'text' : 'password'}
         autoComplete="off"

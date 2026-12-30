@@ -306,6 +306,16 @@ p[role='alert'] {
 .gate-form .back {
   margin-bottom: 12px;
 }
+#master-min,
+#master-hint {
+  color: #526b65;
+  font-size: 12px;
+  font-weight: 450;
+}
+#master-hint {
+  margin-top: 5px;
+  word-break: keep-all;
+}
 .intro-copy {
   color: var(--muted);
   margin: 9px 0 11px;
